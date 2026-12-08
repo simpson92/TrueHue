@@ -1,15 +1,12 @@
 # src/03_inspect_nan.py
 # 목적: 24칸 색 데이터의 빈칸(NaN)이 "어떤 패턴"으로 생겼는지 숫자로 조사한다
 #       → 채점 가능한 문제 수 확정 + 빈칸이 생긴 이유 추리
-from pathlib import Path
 import numpy as np
 from scipy.io import loadmat
-
-ROOT = Path(__file__).resolve().parents[1]
-GS = ROOT / "data" / "gehler_shi"
+from common import GEHLER_DIR as GS, GEHLER_BLACK, gehler_camera
 
 names = sorted(p.name for p in (GS / "png").glob("*.png"))
-cameras = np.array(["1D" if n.startswith("8D5U") else "5D" for n in names])
+cameras = np.array([gehler_camera(n) for n in names])
 patches = loadmat(GS / "colourchecker_gamma1_bit12.mat")["real_rgb"]     # (568, 24, 3)
 
 # ── 1. 빈칸은 "칸 단위"인가, "채널 단위"인가? ─────────────────
@@ -43,7 +40,7 @@ for k, n in enumerate(per_patch, start=1):
     print(f"  {k:2d}번 칸: {n:3d}장 " + "█" * (n // 5))   # 막대로 대충 모양 보기
 
 # ── 6. 가설 확인: 남은(빈칸 아닌) 칸의 "가장 어두운 채널" 값 ──
-black = np.where(cameras == "1D", 0, 129)
+black = np.array([GEHLER_BLACK[c] for c in cameras])
 lin = patches - black[:, None, None]       # 블랙 레벨 뺀 선형 값
 min_ch = lin.min(axis=2)                   # (568, 24) 칸마다 가장 어두운 채널 (빈칸은 NaN)
 

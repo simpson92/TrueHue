@@ -3,17 +3,15 @@
 #   Y4  Canon 1D의 색 변환 오차(ΔE 5.03)가 5D(2.55)의 2배 → 1D만 채널 순서가 다른 건 아닌지
 #   Y5  흰색(19번) 칸이 9장에서 빈칸 → "어두워서"가 아니라 "너무 밝아서(포화)" 뺀 것인지
 #   Y6  SFU판 정답 조명의 알려진 문제(Hemrit et al. 2018)가 우리 사진 몇 장에 해당하는지
-import json
 import numpy as np
 import pandas as pd
 import colour
-from common import (ROOT, GEHLER_DIR, GEHLER_BLACK, GEHLER_SAT_RAW,
-                    read_rgb, angular_error, load_gehler_index)
-from pipeline import XYZ_STD, D50, apply_illuminant, normalize_exposure, fit_matrix, to_xyz, to_lab
+from common import (ROOT, GEHLER_SAT_RAW, read_gehler_raw, gehler_linear, angular_error, load_gehler_index)
+from pipeline import (XYZ_STD, D50, LAB_STD, apply_illuminant, normalize_exposure, fit_matrix, to_xyz, to_lab,
+                      load_color_matrices)
 
 d = load_gehler_index("calib")                     # 보정용만 (평가용은 열지 않음)
 wb = normalize_exposure(apply_illuminant(d["patches"], d["illum"]))
-LAB_STD = colour.XYZ_to_Lab(XYZ_STD, D50)
 
 # ════════════════════════════════════════════════════════════
 # Y4-①  "24칸 값에서 R·B를 바꿔 행렬을 다시 맞추기"는 확인이 되지 않는다
@@ -43,9 +41,9 @@ for cam in ["1D", "5D"]:
     idx = np.where(d["cams"] == cam)[0]
     e_rgb, e_bgr = [], []
     for i in idx:
-        raw = read_rgb(GEHLER_DIR / "png" / d["names"][i]).astype(np.float64)
+        raw = read_gehler_raw(d["names"][i])
         keep = ~np.any(raw > GEHLER_SAT_RAW, axis=2)            # 포화 픽셀 제외
-        lin = np.clip(raw - GEHLER_BLACK[cam], 0, None)
+        lin = gehler_linear(raw, d["names"][i])
         est = lin[keep].mean(axis=0)                            # Gray World 추정 (R, G, B)
         e_rgb.append(angular_error(est, d["illum"][i]))
         e_bgr.append(angular_error(est[::-1], d["illum"][i]))
@@ -58,8 +56,7 @@ print()
 # Y4-③  순서 문제가 아니라면: 1D 오차가 "골고루" 큰가, "몇 장" 때문인가?
 #   골고루 크면 → 카메라(센서) 특성 / 몇 장만 크면 → 그 사진들의 문제(노출 등)
 # ════════════════════════════════════════════════════════════
-mats = {cam: np.array(v["M"]) for cam, v in
-        json.loads((ROOT / "reports" / "color_matrix.json").read_text()).items() if cam != "note"}
+mats = load_color_matrices()
 lab = to_lab(to_xyz(wb, d["cams"], mats))                       # (n, 24, 3)
 de_img = colour.delta_E(lab, np.broadcast_to(LAB_STD, lab.shape), method="CIE 2000")  # (n, 24)
 per_img = np.nanmedian(de_img, axis=1)                          # 사진별 ΔE 중앙값

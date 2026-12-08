@@ -3,13 +3,12 @@
 #       11색 기준색(xkcd 색 설문)과 비교해 정답표 초안을 만든다
 #   - 결과 1: reports/patch_reference.csv  (칸별 공식 Lab · 화면용 색 · 가까운 이름 2개)
 #   - 결과 2: outputs/patches_preview.png  (24칸을 눈으로 보며 이름을 정하기 위한 그림)
-from pathlib import Path
 import numpy as np
 import pandas as pd
 import colour                      # pip install colour-science (색 과학 계산 라이브러리)
 import matplotlib.pyplot as plt
 
-ROOT = Path(__file__).resolve().parents[1]
+from common import ROOT
 (ROOT / "reports").mkdir(exist_ok=True)
 (ROOT / "outputs").mkdir(exist_ok=True)
 

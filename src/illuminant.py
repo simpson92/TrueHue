@@ -59,27 +59,11 @@ def load_methods(dataset):
 
 
 def shades_of_gray(lin, valid, p):
-    """선형 RGB (H, W, 3) + valid (H, W) → 조명 색 (3,). 쓸 픽셀이 없으면 NaN"""
-    px = lin[valid].astype(np.float64)                  # (픽셀 수, 3)
-    if px.size == 0:
-        return np.full(3, np.nan)
-    if np.isinf(p):
-        return px.max(axis=0)                           # White Patch: 채널별 최댓값 (D11)
-    top = px.max()
-    if top <= 0:
-        return np.full(3, np.nan)
-    # 큰 p에서 숫자가 너무 커지지 않게 0~1로 줄여서 계산한 뒤 되돌림 (결과는 같음)
-    return top * np.mean((px / top) ** p, axis=0) ** (1 / p)
+    """선형 RGB (H, W, 3) + valid (H, W) → 조명 색 (3,). p = 1 Gray World · np.inf White Patch. 쓸 픽셀이 없으면 NaN
 
-
-def gray_world(lin, valid):
-    """Gray World: 쓸 수 있는 픽셀의 채널별 평균"""
-    return shades_of_gray(lin, valid, 1)
-
-
-def white_patch(lin, valid):
-    """White Patch: 쓸 수 있는 픽셀의 채널별 최댓값 (포화 픽셀 · 기준 물체는 valid에서 이미 빠짐)"""
-    return shades_of_gray(lin, valid, np.inf)
+    계산은 sog_many 하나로 (같은 식을 두 번 쓰지 않게, 검수 12/8)
+    """
+    return sog_many(lin, valid, [p])[p]
 
 
 def summarize(errors):

@@ -12,9 +12,9 @@ from datetime import datetime
 import numpy as np
 import pandas as pd
 import colour
-from common import ROOT
+from common import ROOT, SUSPECT_TEST  # noqa: F401  (SUSPECT_TEST: 21이 여기서 가져감)
 from namer import name_color
-from pipeline import LAB_STD, load_color_matrices
+from pipeline import LAB_STD, load_color_matrices, patches_to_lab, name_patches
 
 # ── 정답표 · 기준 이름 ─────────────────────────────────────────
 _ANS = pd.read_csv(ROOT / "reports" / "answer_table.csv").sort_values("patch")
@@ -25,11 +25,11 @@ REF_NAMES = [name_color(LAB_STD[k]) for k in range(24)]                   # 일�
 # 보고 범위 (D10 결정 1). 칸 번호는 1부터
 SUBSETS = {
     "전체 24칸": list(range(1, 25)),
-    "확실 16칸": [1, 3, 4, 7, 8, 10, 13, 14, 15, 16, 19, 21, 22, 9, 23, 24],
+    "확실 16칸": _ANS.loc[_ANS["confidence"].isin(["확실", "거의 확실"]), "patch"].tolist(),   # 정답표 confidence 열에서
     "빨강 9·15": [9, 15],
     "초록 4·11·14": [4, 11, 14],
 }
-SUSPECT_TEST = ["8D5U5573.png", "8D5U5575.png"]   # 평가용에서만 빼고 한 번 더 보고 (D9)
+assert len(SUBSETS["확실 16칸"]) == 16, "정답표의 확실 · 거의 확실 칸이 16개가 아님"
 
 # ── 채점 ──────────────────────────────────────────────────────
 def judge(names, patches):
@@ -45,6 +45,30 @@ def judge(names, patches):
         correct[i, k] = names[i, k] in ALLOWED[k]
         consist[i, k] = names[i, k] == REF_NAMES[k]
     return correct, consist
+
+
+def score_methods(patches, illums, cams, matrices):
+    """방법별 조명 색 {이름: (n, 3)} → {이름: {names, lab, correct, consist}} (19 연습 · 21 최종이 같은 계산)"""
+    R = {}
+    for m, il in illums.items():
+        lab = patches_to_lab(patches, il, cams, matrices)
+        nm = name_patches(lab)
+        correct, consist = judge(nm, patches)
+        R[m] = {"names": nm, "lab": lab, "correct": correct, "consist": consist}
+    return R
+
+
+def top_wrong(r, k):
+    """한 방법의 채점 결과 r · 칸 k(0부터) → 가장 많이 나온 오답 "이름 횟수" (없으면 "-")"""
+    c, nm = r["correct"][:, k], r["names"][:, k]
+    w = pd.Series([x if x is not None else "(없음)" for x in nm[c == 0]])
+    return f"{w.value_counts().index[0]} {w.value_counts().iloc[0]}" if len(w) else "-"
+
+
+def gray_chroma(r):
+    """회색 칸 21 · 22번의 채도 (n, 2) — D4 예측 확인용 (기준 10보다 크면 유채색으로 틀림)"""
+    lab = r["lab"][:, [20, 21], :]
+    return np.hypot(lab[..., 1], lab[..., 2])
 
 
 def per_photo(mat, patches=None):

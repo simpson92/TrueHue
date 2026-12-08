@@ -5,7 +5,7 @@
 #     예: 채도 8.5인 회색 → "회색 (파랑에 가까움)"
 #   - 얼마나 가까워야 표시할지(기준 여유)는 22가 보정용 사진으로 정해 reports/web_params.json에 적는다
 import numpy as np
-from namer import name_color, lab_to_lch, CHROMA_GRAY, L_BLACK, L_WHITE, L_BROWN, HUE_SECTORS
+from namer import name_color, lab_to_lch, CHROMA_GRAY, L_BLACK, L_WHITE, L_BROWN, HUE_EDGES, ORANGE_HUE
 
 KINDS = ["chroma", "hue", "L"]                     # 경계 종류: 채도 · 색상 각도 · 밝기
 STEP = 0.01                                        # 경계를 "살짝 넘었을 때"의 거리
@@ -21,21 +21,22 @@ def neighbors(lab):
 
     여유는 namer.boundary_margin과 같은 단위: 채도 차 · 색상 각도 차(도) · 밝기 차
     """
-    L, C, h = lab_to_lch(lab)
     base = name_color(lab)
+    if base is None:                               # NaN (조명 추정 실패) → 이웃 이름도 없음
+        return []
+    L, C, h = lab_to_lch(lab)
     out = []
     # ① 채도 경계 (무채색 ↔ 유채색): 같은 밝기 · 같은 색상 각도에서 채도만 경계 건너편으로
     C2 = CHROMA_GRAY + STEP if C < CHROMA_GRAY else CHROMA_GRAY - STEP
     out.append(("chroma", abs(C - CHROMA_GRAY), name_color(_lab(L, C2, h))))
     if C >= CHROMA_GRAY:
         # ② 색상 경계: 가장 가까운 구간 경계를 살짝 넘긴 색상 각도
-        edges = sorted({s for s, _, _ in HUE_SECTORS} | {360})
-        diff = {e: ((h - e + 180) % 360) - 180 for e in edges}          # 부호 있는 차 (음수 = 경계보다 작음)
-        e = min(edges, key=lambda e: abs(diff[e]))
+        diff = {e: ((h - e + 180) % 360) - 180 for e in HUE_EDGES}      # 부호 있는 차 (음수 = 경계보다 작음)
+        e = min(HUE_EDGES, key=lambda e: abs(diff[e]))
         h2 = (e + STEP if diff[e] < 0 else e - STEP) % 360
         out.append(("hue", abs(diff[e]), name_color(_lab(L, C, h2))))
         # ③ 밝기 경계 (주황 ↔ 갈색)
-        if 36 <= h < 82:
+        if ORANGE_HUE[0] <= h < ORANGE_HUE[1]:
             L2 = L_BROWN + STEP if L < L_BROWN else L_BROWN - STEP
             out.append(("L", abs(L - L_BROWN), name_color(_lab(L2, C, h))))
     else:
@@ -81,4 +82,7 @@ if __name__ == "__main__":
     assert near_name(cases[6][0], T) == "회색"
     # 기준 0이면 표시 없음
     assert near_name(cases[0][0], {"chroma": 0, "hue": 0, "L": 0}) is None
+    # 색상 각도가 부동소수점으로 360.0이 되는 경우 · NaN (검수 12/8)
+    assert name_color((50, 20, -1e-15)) == "빨강" and lab_to_lch((50, 20, -1e-15))[2] == 0.0
+    assert name_color((np.nan, 0, 0)) is None and near_name((np.nan, 0, 0), T) is None
     print("✅ hint.py 부품 점검 통과")

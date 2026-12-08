@@ -20,16 +20,23 @@ HUE_SECTORS = [
     (300, 330, "보라"),   # purple 316.8
     (330, 360, "분홍"),   # magenta 343.7
 ]
+HUE_EDGES = sorted({s for s, _, _ in HUE_SECTORS} | {360})            # 색상 경계 (0과 360은 같은 경계)
+ORANGE_HUE = next((s, e) for s, e, n in HUE_SECTORS if n == "주황")   # 밝기로 갈색과 나뉘는 구간 (36, 82)
 
 
 def lab_to_lch(lab):
     """Lab → (L, 채도 C, 색상 각도 h[도])"""
     L, a, b = lab
-    return L, float(np.hypot(a, b)), float(np.degrees(np.arctan2(b, a)) % 360)
+    h = float(np.degrees(np.arctan2(b, a)) % 360)
+    if h >= 360:              # 아주 작은 음수 각도(-1e-15 등)는 % 360 결과가 부동소수점으로 360.0이 됨 → 0으로
+        h = 0.0
+    return L, float(np.hypot(a, b)), h
 
 
 def name_color(lab):
-    """CIELAB 색 (L, a, b) → 11색 이름 하나"""
+    """CIELAB 색 (L, a, b) → 11색 이름 하나. 값에 NaN이 있으면(조명 추정 실패 등) None"""
+    if np.isnan(np.asarray(lab, float)).any():
+        return None
     L, C, h = lab_to_lch(lab)
 
     # 1) 채도가 낮으면 무채색: 밝기로 검정 / 회색 / 흰색
@@ -56,9 +63,8 @@ def boundary_margin(lab):
     if C < CHROMA_GRAY:                               # 무채색: 채도 경계와 밝기 경계까지 거리
         return {"chroma": CHROMA_GRAY - C,
                 "L": min(abs(L - L_BLACK), abs(L - L_WHITE))}
-    edges = sorted({s for s, _, _ in HUE_SECTORS} | {360})
-    d_hue = min(min(abs(h - e), 360 - abs(h - e)) for e in edges)
+    d_hue = min(min(abs(h - e), 360 - abs(h - e)) for e in HUE_EDGES)
     out = {"chroma": C - CHROMA_GRAY, "hue": d_hue}
-    if 36 <= h < 82:                                  # 주황/갈색 구간이면 밝기 경계도
+    if ORANGE_HUE[0] <= h < ORANGE_HUE[1]:            # 주황/갈색 구간이면 밝기 경계도
         out["L"] = abs(L - L_BROWN)
     return out

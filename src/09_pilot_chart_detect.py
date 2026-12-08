@@ -17,59 +17,14 @@ from pathlib import Path
 import cv2
 import numpy as np
 import pandas as pd
-import colour
-from common import ROOT, GEHLER_DIR, GEHLER_BLACK, read_rgb, load_gehler_index
+from common import ROOT, load_gehler_index, load_gehler_linear
+from chart import detect_chart, to_display
 
 N_PILOT = 30
 SEED = 0                                   # 1차와 같은 30장을 뽑아 비교
 OUT = ROOT / "outputs" / "chart_pilot"
 OUT.mkdir(parents=True, exist_ok=True)
-CHROMATIC = list(range(2, 18))             # 3~18번 칸 (0부터 세면 2~17)
-WINDOWS = [16, 24, 36, 54, 80, 120, 180, 270, 400, 540]   # 절반 크기 기준 창 크기 (원본은 2배)
-
-
-def to_display(lin, illum, scale):
-    """선형 값 → 정답 조명으로 색 맞춤 → 밝기 맞춤 → sRGB 감마 (사람 눈 확인용 그림)"""
-    gains = np.asarray(illum, float) / illum[1]
-    return colour.cctf_encoding(np.clip(lin / gains * scale, 0, 1))
-
-
-def detect_chart(lin, patches, tol=0.2, floor=20.0):
-    """유채색 16칸과 비슷한 픽셀들이 가장 많이 모인 자리 → 상자(x1, y1, x2, y2), 찾은 칸 비율, 창 크기"""
-    f = 2                                                 # 계산을 빠르게 하려고 절반 크기에서 찾음
-    small = cv2.resize(lin.astype(np.float32), None, fx=1 / f, fy=1 / f, interpolation=cv2.INTER_AREA)
-    ks = [k for k in CHROMATIC if not np.isnan(patches[k]).any()]   # 빈칸이 아닌 유채색 칸만
-    masks = []
-    for k in ks:
-        c = patches[k].astype(np.float32)
-        # 채널마다 "몇 배 차이 나는지"(로그 비율)로 비교 → 밝기 차이에 덜 민감
-        d = np.max(np.abs(np.log((small + floor) / (c + floor))), axis=2)
-        masks.append((d < tol).astype(np.float32))
-
-    best = (-1, None, None, None)                         # (모인 칸 수, 창, x, y)
-    for w in WINDOWS:                                     # 작은 창부터 → 같은 수면 작은 창이 남음
-        # 창이 컬러체커만 하다면 칸 하나는 창 폭의 약 1/7 → 그 넓이의 1/4 이상 있어야 "그 색이 있다"
-        min_px = max(2.0, 0.25 * (w / 7) ** 2)
-        count = sum((cv2.blur(m, (w, w)) * w * w >= min_px).astype(np.int32) for m in masks)
-        y, x = np.unravel_index(np.argmax(count), count.shape)
-        if count[y, x] > best[0]:                         # "더 많이" 모였을 때만 바꿈
-            best = (count[y, x], w, x, y)
-    n_found, w, cx, cy = best
-
-    # 창 주변에서 칸별로 맞는 픽셀들의 가운데 위치 → 그 점들을 감싸는 상자 + 넉넉한 여유
-    h, wd = small.shape[:2]
-    r = int(w * 0.75)
-    y1, y2, x1, x2 = max(cy - r, 0), min(cy + r, h), max(cx - r, 0), min(cx + r, wd)
-    pts = []
-    for m in masks:
-        ys, xs = np.nonzero(m[y1:y2, x1:x2])
-        if len(ys):
-            pts.append((np.median(xs) + x1, np.median(ys) + y1))
-    pts = np.array(pts)
-    pad = 0.4 * max(np.ptp(pts[:, 0]), np.ptp(pts[:, 1]), 4)   # 컬러체커가 삐져나오지 않게
-    box = np.array([pts[:, 0].min() - pad, pts[:, 1].min() - pad,
-                    pts[:, 0].max() + pad, pts[:, 1].max() + pad]) * f
-    return box, n_found / len(ks), w * f
+# 3차 방식(detect_chart) · 확인용 그림(to_display)은 src/chart.py로 옮겼다 (11 · 12와 같은 코드를 쓰도록, 계산은 그대로)
 
 
 # ── 시험할 사진 30장 ─────────────────────────────────────────
@@ -97,15 +52,17 @@ print(f"ROUND = {ROUND}: 보정용 사진 {len(picks)}장으로 시험 → {OUT.
 rows, thumbs = [], []
 for n, i in enumerate(picks, 1):
     name, cam, illum = d["names"][i], d["cams"][i], d["illum"][i]
-    raw = read_rgb(GEHLER_DIR / "png" / name).astype(np.float64)       # ⚠️ RGB 순서로 읽기
-    lin = np.clip(raw - GEHLER_BLACK[cam], 0, None)
+    lin = load_gehler_linear(name)                                      # ⚠️ RGB 순서 · 블랙 레벨 뺀 값 (common)
     box, found, win = detect_chart(lin, d["patches"][i])
 
     gains = illum / illum[1]
     scale = 0.9 / np.percentile(lin / gains, 99)
     vis = (to_display(lin, illum, scale)[:, :, ::-1] * 255).astype(np.uint8).copy()   # 저장용 BGR
-    x1, y1, x2, y2 = box.astype(int)
-    cv2.rectangle(vis, (x1, y1), (x2, y2), (0, 255, 0), 6)
+    if box is not None:                                             # 검출 실패(None)면 상자 없이 그림만
+        x1, y1, x2, y2 = box.astype(int)
+        cv2.rectangle(vis, (x1, y1), (x2, y2), (0, 255, 0), 6)
+    else:
+        x1 = y1 = x2 = y2 = None
     cv2.putText(vis, f"{n:02d} {name}  {found:.0%}", (20, 70),
                 cv2.FONT_HERSHEY_SIMPLEX, 2.0, (255, 255, 255), 5)
     cv2.imwrite(str(OUT / f"{n:02d}_{Path(name).stem}.jpg"), cv2.resize(vis, None, fx=0.5, fy=0.5))

@@ -1,10 +1,7 @@
 # src/01_inspect_gt.py
 # 목적: 정답 .mat 파일 안에 어떤 변수가, 어떤 모양(shape)으로 들어 있는지 확인
-from pathlib import Path
 from scipy.io import loadmat
-
-ROOT = Path(__file__).resolve().parents[1]
-GT_DIR = ROOT / "data" / "gehler_shi"
+from common import GEHLER_DIR as GT_DIR
 
 for mat_path in sorted(GT_DIR.glob("*.mat")):
     print(f"\n=== {mat_path.name} ===")

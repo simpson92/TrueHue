@@ -120,9 +120,10 @@ async def upload(file: UploadFile = File(...)):
 def upload_image(uid: str, view: str = "before"):
     if view not in ("before", "after"):
         raise HTTPException(400, "view는 before 또는 after")
-    if uid not in UPLOADS:
+    item = UPLOADS.get(uid)
+    if item is None:
         raise HTTPException(404, "사진이 없어요 (서버를 다시 켰다면 다시 올려 주세요)")
-    img, illum = UPLOADS[uid]
+    img, illum = item
     if view == "after":
         img = engine.correct_image(img, illum)
     return Response(engine.to_jpeg(img, quality=90), media_type="image/jpeg")
@@ -134,10 +135,13 @@ def analyze(req: AnalyzeIn):
         if req.sample:
             return engine.analyze_sample(req.sample, req.x, req.y, req.normalized)
         if req.upload_id:
-            if req.upload_id not in UPLOADS:
+            item = UPLOADS.get(req.upload_id)       # 한 번에 꺼냄 (확인과 꺼내기 사이에 오래된 사진이 지워져도 안전)
+            if item is None:
                 raise HTTPException(404, "사진이 없어요 (다시 올려 주세요)")
-            img, illum = UPLOADS[req.upload_id]
+            img, illum = item
             return engine.analyze_upload(img, illum, req.x, req.y, req.normalized)
+    except FileNotFoundError as e:                  # 목록에는 있지만 data/에 사진 파일이 없음
+        raise HTTPException(404, str(e))
     except (KeyError, ValueError) as e:
         raise HTTPException(400, str(e))
     raise HTTPException(400, "sample 또는 upload_id 중 하나가 필요해요")

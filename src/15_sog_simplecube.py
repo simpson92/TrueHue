@@ -9,7 +9,7 @@
 import time
 import numpy as np
 import pandas as pd
-from common import ROOT, SC_DIR, angular_error, load_simplecube, load_simplecube_gt
+from common import ROOT, SC_GROUPS, angular_error, load_simplecube, load_simplecube_gt, load_simplecube_props
 from illuminant import P_CANDIDATES, sog_many, choose_p, save_p, summarize
 
 OUT = ROOT / "outputs" / "illum"
@@ -48,12 +48,11 @@ print(f"\n고른 p = {best}  (중앙값 {s_best['median']:.2f}° · Gray World {
       f"White Patch {summarize(err[np.inf])['median']:.2f}°)")
 
 # 조명 그룹별로 고른 p가 어떤지 (참고)
-prop = pd.read_csv(SC_DIR / "auxiliary" / "train_properties.csv", dtype={"image": str})
-prop["image"] = prop["image"].str.replace(".png", "", regex=False)
+prop = load_simplecube_props("train")
 g = res.merge(prop[["image", "illumination", "place"]], on="image", how="left")
 col_best = f"p{best:02d}"
 print("\n[조명 그룹별 중앙값] Gray World / 고른 p / White Patch")
-for col, groups in [("illumination", ["natural", "artificial"]), ("place", ["outdoor", "indoor"])]:
+for col, groups in SC_GROUPS:
     for grp in groups:
         sub = g[g[col] == grp]
         print(f"  {col:12s} {grp:10s} ({len(sub):4d}장)  {sub['p01'].median():5.2f} / "

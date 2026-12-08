@@ -12,9 +12,9 @@ import numpy as np
 import pandas as pd
 from common import ROOT, NEUTRALS, load_gehler_index
 from illuminant import PARAMS, load_methods
-from pipeline import load_color_matrices, patches_to_lab, name_patches
-from scoring import (judge, per_photo, rate, paired_diff, bootstrap_rate, illum_groups,
-                     SUBSETS, GROUPS, REF_NAMES)
+from pipeline import load_color_matrices
+from scoring import (score_methods, top_wrong, gray_chroma, per_photo, rate, paired_diff, bootstrap_rate,
+                     illum_groups, SUBSETS, GROUPS, REF_NAMES)
 
 OUT = ROOT / "outputs" / "scores"
 OUT.mkdir(parents=True, exist_ok=True)
@@ -46,13 +46,7 @@ groups, cct = illum_groups(d["illum"], cams)
 print("조명 그룹: " + " · ".join(f"{label} {np.sum(groups == key)}장" for key, label, _, _ in GROUPS))
 
 # ── 채점 ──────────────────────────────────────────────────────
-mats = load_color_matrices()
-R = {}
-for m, il in ILLUM.items():
-    lab = patches_to_lab(P, il, cams, mats)
-    nm = name_patches(lab)
-    correct, consist = judge(nm, P)
-    R[m] = {"names": nm, "lab": lab, "correct": correct, "consist": consist}
+R = score_methods(P, ILLUM, cams, load_color_matrices())
 
 # 열: 보고 범위(D10) — 칸 묶음 · 카메라 · 조명 그룹
 cols = [(label, ks, None) for label, ks in SUBSETS.items()]
@@ -91,17 +85,12 @@ for k in range(24):
     for m in ILLUM:
         c = R[m]["correct"][:, k]
         cells.append(f"{100 * np.nanmean(c):11.0f}%")
-    def top_wrong(m):
-        c, nm = R[m]["correct"][:, k], R[m]["names"][:, k]
-        w = pd.Series([x if x is not None else "(없음)" for x in nm[c == 0]])
-        return f"{w.value_counts().index[0]} {w.value_counts().iloc[0]}" if len(w) else "-"
-    print(f"{k + 1:3d} {REF_NAMES[k]:6s}" + "".join(cells) + f"   {top_wrong(UPPER):12s}  {top_wrong(CORR[-1])}")
+    print(f"{k + 1:3d} {REF_NAMES[k]:6s}" + "".join(cells) + f"   {top_wrong(R[UPPER], k):12s}  {top_wrong(R[CORR[-1]], k)}")
 
 # 회색 칸 채도: D4 예측 확인 (조명 1° 오차당 약 2.4)
 print("\n[회색 칸 21 · 22번 채도 중앙값] 기준 10보다 크면 유채색으로 틀림")
 for m in ILLUM:
-    lab = R[m]["lab"][:, [20, 21], :]
-    chroma = np.hypot(lab[..., 1], lab[..., 2])
+    chroma = gray_chroma(R[m])
     print(f"  {m:14s} {np.nanmedian(chroma):5.1f}  (10 넘는 비율 {np.nanmean(chroma > 10):4.0%})")
 
 # ── 주 결과 연습: 보정 3종 − 기준선, 전체 24칸 (짝지은 부트스트랩, D10 결정 3 · 4) ──────

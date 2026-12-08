@@ -12,14 +12,14 @@ import time
 import cv2
 import numpy as np
 import pandas as pd
-from common import ROOT, GEHLER_DIR, GEHLER_BLACK, NEUTRALS, read_rgb, load_gehler_index
-from chart import detect_chart, mask_box, to_display
+from common import ROOT, NEUTRALS, SUSPECTS, load_gehler_index, load_gehler_linear
+from chart import detect_chart, mask_box, to_display, read_fix_list
 
 OUT = ROOT / "outputs" / "charts"
 OUT.mkdir(parents=True, exist_ok=True)
 AUTO = OUT / "auto_boxes.csv"                     # 자동 검출 결과 (이어서 하기용)
 FINAL = ROOT / "reports" / "chart_boxes.csv"      # 사람이 검수 · 수정하는 기준 파일 (깃에 올림)
-SUSPECT = ["8D5U5541.png", "8D5U5573.png", "8D5U5575.png"]   # D9
+SUSPECT = SUSPECTS                                 # D9 의심 3장 (common)
 TW, TH = 480, 320                                  # 한눈에 보기 그림의 사진 한 장 크기
 
 d = load_gehler_index()                            # 568장 전체 (24칸 색 · 정답 조명)
@@ -34,8 +34,7 @@ print(f"[B3] 회색 칸 20~23번이 모두 빈칸인 사진: {len(no_gray)}장 {
 
 def load(i):
     """i번째 사진 → 블랙 레벨 뺀 선형 RGB (float)"""
-    raw = read_rgb(GEHLER_DIR / "png" / d["names"][i]).astype(np.float64)   # ⚠️ RGB 순서로 읽기
-    return np.clip(raw - GEHLER_BLACK[d["cams"][i]], 0, None)
+    return load_gehler_linear(d["names"][i])                                 # ⚠️ RGB 순서 · 블랙 레벨 (common)
 
 
 # ── ① 자동 검출 (이미 한 사진은 건너뜀) ─────────────────────────────
@@ -115,10 +114,19 @@ def sheet(idx_list, path):
 fails = [i for i in range(n) if auto.iloc[i]["status"] == "fail"]
 if fails:
     sheet(fails, OUT / "sheet_00_fail.jpg")
-    fix_file = OUT / "to_fix.txt"                  # 사람이 적는 파일 → 이미 있으면 실패 번호만 덧붙임
-    old = fix_file.read_text().split() if fix_file.exists() else []
-    new = [str(int(auto.iloc[i]["no"])) for i in fails if str(int(auto.iloc[i]["no"])) not in old]
-    fix_file.write_text("".join(f"{x}\n" for x in old + new))
+    fix_file = OUT / "to_fix.txt"                  # 사람이 적는 파일 → 이미 있으면 내용(주석 포함)은 그대로 두고 실패 번호만 덧붙임
+    old = fix_file.read_text() if fix_file.exists() else ""
+    no_of = dict(zip(auto["image"], auto["no"].astype(int)))
+    listed = set()                                 # 이미 적힌 사진 (번호 · 파일 이름 · 뒤의 ! 모두 같은 사진으로 봄)
+    for tok, _ in read_fix_list(old):
+        if tok.isdigit():
+            listed.add(int(tok))
+        elif (tok if tok.endswith(".png") else tok + ".png") in no_of:
+            listed.add(no_of[tok if tok.endswith(".png") else tok + ".png"])
+    new = [int(auto.iloc[i]["no"]) for i in fails if int(auto.iloc[i]["no"]) not in listed]
+    if old and not old.endswith("\n"):
+        old += "\n"
+    fix_file.write_text(old + "".join(f"{x}\n" for x in new))
     print(f"검출 실패 {len(fails)}장 → sheet_00_fail.jpg, 번호를 to_fix.txt에 미리 적어 둠")
 for s in range(0, n, 30):
     sheet(list(range(s, min(s + 30, n))), OUT / f"sheet_{s // 30 + 1:02d}.jpg")
