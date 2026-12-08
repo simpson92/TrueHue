@@ -19,6 +19,16 @@ GEHLER_SAT_RAW = 3300                   # 원본 값이 이보다 크면 포화 
 SC_BLACK = 2048                         # SimpleCube++ 블랙 레벨
 SC_SAT = 15000                          # SimpleCube++ 포화 기준 (원본 값)
 NEUTRALS = [20, 21, 22, 23]             # 노출 맞추기에 쓰는 회색 칸
+# ※ 포화 판정 부등호: Gehler는 "> 3300"(SFU 기준 그대로), SimpleCube++는 ">= 15000"(그 값에서 멈춤).
+#    최종 평가가 이 규칙으로 끝났으므로 통일하지 않고 그대로 둔다 (검수 12/8, 결과에 주는 영향은 거의 없음)
+
+# ── 정답 조명이 의심스러운 사진 (D9) ─────────────────────────────
+SUSPECT_CALIB = ["8D5U5541.png"]                   # 보정용 (보정 단계는 그대로 포함)
+SUSPECT_TEST = ["8D5U5573.png", "8D5U5575.png"]    # 평가용 (빼고 한 번 더 보고)
+SUSPECTS = SUSPECT_CALIB + SUSPECT_TEST
+
+# ── SimpleCube++ 조명 그룹 라벨 (D1: unknown · mixed는 그룹 평가에서 제외) ──
+SC_GROUPS = [("illumination", ["natural", "artificial"]), ("place", ["outdoor", "indoor"])]
 
 
 def gehler_camera(name):
@@ -43,6 +53,13 @@ def angular_error(est, gt):
     est, gt = np.asarray(est, float), np.asarray(gt, float)
     cos = np.sum(est * gt, axis=-1) / (np.linalg.norm(est, axis=-1) * np.linalg.norm(gt, axis=-1))
     return np.degrees(np.arccos(np.clip(cos, -1, 1)))
+
+
+def load_simplecube_props(split="train"):
+    """SimpleCube++ 사진별 라벨 → 표 (image 열은 ".png"를 뺀 id, gt · 사진 목록과 같은 형식)"""
+    prop = pd.read_csv(SC_DIR / "auxiliary" / f"{split}_properties.csv", dtype={"image": str})
+    prop["image"] = prop["image"].str.replace(".png", "", regex=False)
+    return prop
 
 
 def load_simplecube(img_id, split="train"):
@@ -71,6 +88,21 @@ def load_simplecube_gt(split="train"):
 _CHART_BOXES = None
 
 
+def read_gehler_raw(name):
+    """Gehler 사진 → 원본 값 그대로의 RGB 실수 배열 (블랙 레벨 빼기 전, 포화 판정용)"""
+    return read_rgb(GEHLER_DIR / "png" / name).astype(np.float64)
+
+
+def gehler_linear(raw, name):
+    """원본 값 → 카메라별 블랙 레벨을 빼고 음수는 0으로"""
+    return np.clip(raw - GEHLER_BLACK[gehler_camera(name)], 0, None)
+
+
+def load_gehler_linear(name):
+    """Gehler 사진 → 블랙 레벨 뺀 RGB (가림 · 포화 표시 없음, 그림 · 컬러체커 검출용)"""
+    return gehler_linear(read_gehler_raw(name), name)
+
+
 def load_gehler_image(name):
     """Gehler 사진 → (블랙 레벨 뺀 RGB 실수 배열, 계산에 써도 되는 픽셀 표시)  ← 조명 추정용
 
@@ -83,7 +115,7 @@ def load_gehler_image(name):
     global _CHART_BOXES
     if _CHART_BOXES is None:
         _CHART_BOXES = pd.read_csv(ROOT / "reports" / "chart_boxes.csv").set_index("image")
-    raw = read_rgb(GEHLER_DIR / "png" / name).astype(np.float64)
+    raw = read_gehler_raw(name)
     sat = np.any(raw > GEHLER_SAT_RAW, axis=2)            # ① 포화
     box = _CHART_BOXES.loc[name, ["x1", "y1", "x2", "y2"]]
     if box.isna().any():
@@ -91,7 +123,7 @@ def load_gehler_image(name):
     x1, y1, x2, y2 = box.astype(int)
     chart = np.zeros(raw.shape[:2], bool)
     chart[y1:y2, x1:x2] = True                            # ② 가림 영역 (세로 사진도 그대로 잘림)
-    lin = np.clip(raw - GEHLER_BLACK[gehler_camera(name)], 0, None)   # ③ 블랙 레벨
+    lin = gehler_linear(raw, name)                        # ③ 블랙 레벨
     valid = ~sat & ~chart
     return lin, valid
 

@@ -1,20 +1,18 @@
 # src/02_build_index.py
 # 목적: 흩어진 정보(PNG 파일명 · 카메라 · 블랙 레벨 · 24칸 색 · 조명 정답)를
 #       "사진 한 장 = 한 줄" 표로 묶고, 설명서 해석이 맞는지 검산한다
-from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy.io import loadmat
+from common import ROOT, GEHLER_DIR as GS, GEHLER_BLACK, gehler_camera
 
-ROOT = Path(__file__).resolve().parents[1]
-GS = ROOT / "data" / "gehler_shi"
 OUT = ROOT / "outputs"
 OUT.mkdir(exist_ok=True)
 
 # ── 1. 파일 이름 정렬 & 카메라 구분 ─────────────────────────
 names = sorted(p.name for p in (GS / "png").glob("*.png"))
 # 8D5U로 시작하면 Canon 1D, IMG_로 시작하면 Canon 5D (shape로 확인한 사실)
-cameras = np.array(["1D" if n.startswith("8D5U") else "5D" for n in names])
+cameras = np.array([gehler_camera(n) for n in names])
 
 print(f"전체 {len(names)}장 | 1D {np.sum(cameras == '1D')}장 | 5D {np.sum(cameras == '5D')}장")
 assert len(names) == 568, "PNG가 568장이 아니에요"
@@ -28,7 +26,7 @@ illum_file = next(GS.glob("real_illum_568*.mat"))                     # 파일�
 illum_gt = loadmat(illum_file)["real_rgb"]                             # (568, 3)
 
 # ── 3. 블랙 레벨 빼기 (+ 음수는 0으로 자르기) ───────────────
-black = np.where(cameras == "1D", 0, 129)                  # 사진마다 빼야 할 값
+black = np.array([GEHLER_BLACK[c] for c in cameras])      # 사진마다 빼야 할 값 (1D 0 · 5D 129)
 # black[:, None, None] : (568,) → (568,1,1)로 모양을 늘려 (568,24,3)과 계산되게 함 (broadcasting)
 patches_lin = np.clip(patches - black[:, None, None], 0, None)
 

@@ -16,11 +16,11 @@ import sys
 import time
 import numpy as np
 import pandas as pd
-from common import ROOT, NEUTRALS, angular_error, load_gehler_index, load_gehler_image
+from common import ROOT, NEUTRALS, SUSPECT_CALIB, angular_error, load_gehler_index, load_gehler_image
 from illuminant import PARAMS, load_methods, sog_many, summarize
-from pipeline import load_color_matrices, patches_to_lab, name_patches
-from scoring import (judge, per_photo, rate, rate_ci, paired_diff, illum_groups, final_lock, stamp,
-                     SUBSETS, GROUPS, REF_NAMES, SUSPECT_TEST)
+from pipeline import load_color_matrices
+from scoring import (score_methods, top_wrong, gray_chroma, per_photo, rate, rate_ci, paired_diff, illum_groups,
+                     final_lock, stamp, SUBSETS, GROUPS, REF_NAMES, SUSPECT_TEST)
 
 if "--final" in sys.argv:
     mode, split, suspects = "최종 1회 (평가용)", "test", SUSPECT_TEST
@@ -29,7 +29,7 @@ if "--final" in sys.argv:
     commit = final_lock(out_md)                                  # 이미 실행 / 커밋 안 된 변경 → 여기서 멈춤
     print("⚠️ Gehler-Shi 평가용 378장을 엽니다 — 최종 1회 (D5)")
 elif "--rehearsal" in sys.argv:
-    mode, split, suspects = "리허설 (보정용, 최종 숫자 아님)", "calib", ["8D5U5541.png"]
+    mode, split, suspects = "리허설 (보정용, 최종 숫자 아님)", "calib", SUSPECT_CALIB
     out_md = ROOT / "outputs" / "final_rehearsal" / "gehler_calib.md"
     out_dir = out_md.parent
     commit = "리허설"
@@ -76,13 +76,7 @@ CORR = [m for m in ILLUM if m not in (BASE, UPPER)]
 groups, cct = illum_groups(d["illum"], cams)
 no_gray = int(np.isnan(P[:, [k - 1 for k in NEUTRALS], :]).any(axis=2).all(axis=1).sum())
 n_fail = int(sum(np.isnan(est[m]).any(axis=1).sum() for m in methods))
-mats = load_color_matrices()
-R = {}
-for m, il in ILLUM.items():
-    lab = patches_to_lab(P, il, cams, mats)
-    nm = name_patches(lab)
-    correct, consist = judge(nm, P)
-    R[m] = {"names": nm, "lab": lab, "correct": correct, "consist": consist}
+R = score_methods(P, ILLUM, cams, load_color_matrices())
 keep = ~np.isin(names_img, suspects)                     # 의심 사진 제외 (D9)
 n_q = int((~np.isnan(P).any(axis=2)).sum())
 
@@ -180,18 +174,13 @@ L += ["## 칸별 정답률 %", "", "| 칸 | 기준 이름 | " + " | ".join(ILLUM
 sog = CORR[-1]
 for k in range(24):
     cells = [f"{100 * np.nanmean(R[m]['correct'][:, k]):.0f}" for m in ILLUM]
-    def top_wrong(m):
-        c, nm = R[m]["correct"][:, k], R[m]["names"][:, k]
-        w = pd.Series([x if x is not None else "(없음)" for x in nm[c == 0]])
-        return f"{w.value_counts().index[0]} {w.value_counts().iloc[0]}" if len(w) else "-"
-    L.append(f"| {k + 1} | {REF_NAMES[k]} | " + " | ".join(cells) + f" | {top_wrong(UPPER)} · {top_wrong(sog)} |")
+    L.append(f"| {k + 1} | {REF_NAMES[k]} | " + " | ".join(cells) + f" | {top_wrong(R[UPPER], k)} · {top_wrong(R[sog], k)} |")
 L.append("")
 
 # 회색 칸 채도 (D4 예측: 조명 1°당 약 2.4)
 L += ["## 회색 칸 21 · 22번 채도 중앙값 (기준 10보다 크면 유채색으로 틀림)", "", "| 방법 | 채도 중앙값 | 10 넘는 비율 |", "|---|---|---|"]
 for m in ILLUM:
-    lab = R[m]["lab"][:, [20, 21], :]
-    ch = np.hypot(lab[..., 1], lab[..., 2])
+    ch = gray_chroma(R[m])
     L.append(f"| {m} | {np.nanmedian(ch):.1f} | {np.nanmean(ch > 10):.0%} |")
 hu, tu = per_photo(R[UPPER]["correct"])
 L += ["", f"카메라 변환 손실 (100% − 상한선, 전체 24칸): {100 - rate(hu, tu):.1f}%p (D6)", ""]

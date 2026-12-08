@@ -17,24 +17,23 @@ from illuminant import load_methods, sog_many, save_p, summarize, PARAMS
 
 OUT = ROOT / "outputs" / "illum"
 OUT.mkdir(parents=True, exist_ok=True)
-split = "calib"
+split = "calib"                                      # 보정용만 (평가용은 21이 잠금과 함께 처리)
 if "--final" in sys.argv:
     raise SystemExit("평가용은 여기서 열지 않는다 → python src/21_final_gehler.py --final (조명 추정 + 채점을 한 번에, 잠금 포함)")
 
-# ── 기준선: 보정용 정답 조명으로만 정함 (평가용 실행 때도 보정용 값을 그대로 읽음) ─────
-if split == "calib":
-    c = load_gehler_index("calib")
-    base = {}
-    for cam in ["1D", "5D"]:
-        u = c["illum"][c["cams"] == cam]
-        u = u / np.linalg.norm(u, axis=1, keepdims=True)       # 길이 1로 (밝게 찍힌 사진이 끌고 가지 않게)
-        m = u.mean(axis=0)
-        base[cam] = m / np.linalg.norm(m)
-    save_p("baseline", {
-        "rule": "카메라별 보정용 정답 조명을 길이 1로 맞춘 뒤 평균 낸 방향 (D11 결정 1)",
-        **{cam: [round(float(v), 6) for v in base[cam]] for cam in base},
-        "n_images": {cam: int(np.sum(c["cams"] == cam)) for cam in base},
-    })
+# ── 기준선: 보정용 정답 조명으로만 정함 (21 최종 평가도 여기서 저장한 값을 읽음) ─────
+c = load_gehler_index("calib")
+base = {}
+for cam in ["1D", "5D"]:
+    u = c["illum"][c["cams"] == cam]
+    u = u / np.linalg.norm(u, axis=1, keepdims=True)           # 길이 1로 (밝게 찍힌 사진이 끌고 가지 않게)
+    m = u.mean(axis=0)
+    base[cam] = m / np.linalg.norm(m)
+save_p("baseline", {
+    "rule": "카메라별 보정용 정답 조명을 길이 1로 맞춘 뒤 평균 낸 방향 (D11 결정 1)",
+    **{cam: [round(float(v), 6) for v in base[cam]] for cam in base},
+    "n_images": {cam: int(np.sum(c["cams"] == cam)) for cam in base},
+})
 base = json.loads(PARAMS.read_text())["baseline"]
 print("기준선 조명 (R, G, B): " + " · ".join(f"{cam} {np.round(base[cam], 4).tolist()}" for cam in ["1D", "5D"]))
 
@@ -43,7 +42,7 @@ methods = load_methods("gehler")                     # {"gray_world": 1, "white_
 ps = sorted(set(methods.values()))
 d = load_gehler_index(split)
 n = len(d["names"])
-print(f"Gehler-Shi {'평가용' if split == 'test' else '보정용'} {n}장, 방법: "
+print(f"Gehler-Shi 보정용 {n}장, 방법: "
       + ", ".join(f"{k}(p={'∞' if np.isinf(p) else p})" for k, p in methods.items()))
 
 rows, t0 = [], time.time()
@@ -70,6 +69,5 @@ for m in ["baseline"] + list(methods):
     print(f"  {m:15s} {s['median']:5.2f} · {m1:5.2f} · {m5:5.2f}   (나쁜 25% {s['worst25']:5.2f})")
 n_fail = int(res[[f"{m}_r" for m in methods]].isna().any(axis=1).sum())
 print(f"추정 실패(쓸 픽셀 없음) 사진: {n_fail}장")
-if split == "calib":
-    print("※ 확인: gray_world · shades_of_gray · white_patch 중앙값이 16 출력(3.72 · 2.51 · 6.93)과 같아야 정상")
-print(f"\n저장: {(OUT / f'gehler_est_{split}.csv').relative_to(ROOT)}" + (", reports/illum_params.json (baseline)" if split == "calib" else ""))
+print("※ 확인: gray_world · shades_of_gray · white_patch 중앙값이 16 출력(3.72 · 2.51 · 6.93)과 같아야 정상")
+print(f"\n저장: {(OUT / f'gehler_est_{split}.csv').relative_to(ROOT)}, reports/illum_params.json (baseline)")

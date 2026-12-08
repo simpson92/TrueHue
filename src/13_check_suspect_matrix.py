@@ -8,10 +8,10 @@
 import json
 import numpy as np
 import colour
-from common import ROOT, load_gehler_index
+from common import ROOT, SUSPECT_CALIB, load_gehler_index
 from pipeline import XYZ_STD, D50, apply_illuminant, normalize_exposure, fit_matrix
 
-SUSPECT = "8D5U5541.png"
+SUSPECT = SUSPECT_CALIB[0]                              # 8D5U5541.png (common)
 
 d = load_gehler_index("calib")
 wb = normalize_exposure(apply_illuminant(d["patches"], d["illum"]))   # 08과 똑같은 처리 (정답 조명 · 노출)

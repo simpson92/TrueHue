@@ -14,16 +14,27 @@ ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / "reports" / "final" / "gehler_test.md"
 OUT = ROOT / "docs" / "images" / "result_by_light.png"
 
+TEXT = REPORT.read_text(encoding="utf-8")
+# 사진 수 · p는 손으로 적지 않고 리포트 머리말에서 읽는다 (설정이 바뀌어도 그림 글자가 어긋나지 않게)
+N_ALL = int(re.search(r"- 사진 (\d+)장", TEXT).group(1))
+P_SOG = re.search(r"Shades of Gray p = (\d+)", TEXT).group(1)
+SOG = f"SoG(p={P_SOG})"
+
+
+def n_group(label):
+    return int(re.search(re.escape(label) + r" (\d+)장", TEXT).group(1))
+
+
 # 그릴 열(리포트 표의 열 이름)과 그래프에 쓸 짧은 이름
-COLS = [("전체 24칸", "전체\n378장"), ("따뜻한 조명 <4000K", "따뜻한 조명\n95장"),
-        ("주광 4000~6500K", "주광\n274장"), ("푸른 조명 >6500K", "푸른 조명\n9장")]
-ROWS = [("기준선(고정)", "기준선 (고정 보정)", "#eb6834"), ("SoG(p=3)", "Shades of Gray (p=3)", "#2a78d6")]
+COLS = [("전체 24칸", f"전체\n{N_ALL}장")] + [
+    (label, f"{short}\n{n_group(label)}장") for label, short in
+    [("따뜻한 조명 <4000K", "따뜻한 조명"), ("주광 4000~6500K", "주광"), ("푸른 조명 >6500K", "푸른 조명")]]
+ROWS = [("기준선(고정)", "기준선 (고정 보정)", "#eb6834"), (SOG, f"Shades of Gray (p={P_SOG})", "#2a78d6")]
 
 
 def read_table(title):
     """title로 시작하는 절의 첫 표에서 방법별 · 열별 숫자(앞의 숫자만, %나 %p)를 읽는다"""
-    text = REPORT.read_text(encoding="utf-8")
-    sec = text.split("## " + title, 1)[1]                # 그 절부터
+    sec = TEXT.split("## " + title, 1)[1]                # 그 절부터
     lines = []
     for l in sec.splitlines():                           # 첫 표만: 표 줄이 끝나면 멈춤
         if l.startswith("|"):
@@ -72,8 +83,8 @@ for i, (key, label, color) in enumerate(ROWS):
                 fontsize=9.5, color=INK)
 
 for k, (c, _) in enumerate(COLS):                        # 그룹 위에 차이(%p)
-    d = gain["SoG(p=3)"][c]                              # 두 정답률을 빼면 반올림 때문에 0.1 어긋날 수 있어 리포트 값을 씀
-    top = max(acc["SoG(p=3)"][c], acc["기준선(고정)"][c])
+    d = gain[SOG][c]                              # 두 정답률을 빼면 반올림 때문에 0.1 어긋날 수 있어 리포트 값을 씀
+    top = max(acc[SOG][c], acc["기준선(고정)"][c])
     ax.text(k, top + 8, f"+{d:.1f}%p", ha="center", va="bottom", fontsize=11, fontweight="bold", color=INK)
 
 ax.set_xticks(list(x), [s for _, s in COLS], fontsize=10, color=INK)
@@ -86,11 +97,11 @@ ax.grid(axis="y", color=GRID, linewidth=0.8, zorder=0)
 for s in ("top", "right", "left"):
     ax.spines[s].set_visible(False)
 ax.spines["bottom"].set_color(GRID)
-ax.set_title("조명별 색 이름 정답률 — Gehler-Shi 봉인 평가용 378장 (최종 1회)", loc="left",
+ax.set_title(f"조명별 색 이름 정답률 — Gehler-Shi 봉인 평가용 {N_ALL}장 (최종 1회)", loc="left",
              fontsize=12, color=INK, pad=28)
 ax.legend(loc="upper left", bbox_to_anchor=(0, 1.1), ncol=2, frameon=False, fontsize=9.5,
           labelcolor=INK, handlelength=1.2)
-fig.text(0.01, 0.01, "숫자 출처: reports/final/gehler_test.md · 푸른 조명은 9장뿐이라 참고만", fontsize=8, color=MUTED)
+fig.text(0.01, 0.01, f"숫자 출처: reports/final/gehler_test.md · 푸른 조명은 {n_group('푸른 조명 >6500K')}장뿐이라 참고만", fontsize=8, color=MUTED)
 fig.tight_layout(rect=(0, 0.03, 1, 1))
 OUT.parent.mkdir(parents=True, exist_ok=True)
 fig.savefig(OUT, facecolor=SURF)

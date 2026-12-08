@@ -3,13 +3,13 @@
 #       정답표(answer_table.csv)대로 모두 맞히는지 확인한다  ← 이후 채점의 전제 조건
 #   - 결과 1: 화면에 칸별 결과 + 경계까지의 여유
 #   - 결과 2: outputs/namer_hue_chroma.png  (색상 각도·채도 평면에 24칸과 규칙 경계)
-from pathlib import Path
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from namer import name_color, boundary_margin, HUE_SECTORS, CHROMA_GRAY
 
-ROOT = Path(__file__).resolve().parents[1]
+from common import ROOT
+(ROOT / "outputs").mkdir(exist_ok=True)                        # 처음 받은 레포에서도 그림을 저장할 수 있게
 
 ref = pd.read_csv(ROOT / "reports" / "patch_reference.csv")    # 04 결과: 공식 Lab
 ans = pd.read_csv(ROOT / "reports" / "answer_table.csv")       # 정답표 (초안)

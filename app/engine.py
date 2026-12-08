@@ -22,7 +22,7 @@ from common import NEUTRALS, GEHLER_BLACK, GEHLER_SAT_RAW, gehler_camera, load_g
 from pipeline import XYZ_STD, D50, load_color_matrices  # noqa: E402
 from namer import name_color, lab_to_lch, L_BLACK  # noqa: E402
 from illuminant import load_methods, sog_many  # noqa: E402
-from scoring import illum_xy, cct_duv  # noqa: E402
+from scoring import illum_xy, cct_duv, GROUPS  # noqa: E402
 from hint import near_name  # noqa: E402
 
 PARAMS = json.loads((ROOT / "reports" / "illum_params.json").read_text())
@@ -99,19 +99,25 @@ def modifier(name, L, C):
 
 
 def describe(lab):
-    """Lab → 이름 · 수식어 붙인 이름 · 가까운 이름 · 갈색 계열 여부 · L/C/h"""
-    L, C, h = lab_to_lch(lab)
+    """Lab → 이름 · 수식어 붙인 이름 · 가까운 이름 · 갈색 계열 여부 · L/C/h. NaN(조명 추정 실패)이면 이름 없음"""
     name = name_color(lab)
+    if name is None:                   # NaN을 그대로 보내면 JSON이 못 받음 → 값 없이
+        return {"name": None, "full": None, "near": None, "brownish": False, "lab": None, "hex": None}
+    L, C, h = lab_to_lch(lab)
     mod = modifier(name, L, C)
     return {"name": name, "full": f"{mod} {name}" if mod else name, "near": near_name(lab, HINT),
             "brownish": bool(name == "빨강" and L < BROWNISH_L and C < BROWNISH_C),   # bool(): numpy 값이면 JSON이 못 받음
             "lab": {"L": round(L, 1), "C": round(C, 1), "h": round(h, 1)}, "hex": lab_to_hex(lab)}
 
 
+CCT_LABEL = {"warm": "따뜻한 조명", "daylight": "주광", "cool": "푸른 조명"}
+
+
 def cct_label(cct):
+    """색온도 → 화면 글자. 경계는 채점의 조명 그룹(scoring.GROUPS)과 같게 (6500K는 푸른 조명 쪽)"""
     if cct is None or not np.isfinite(cct):
         return "알 수 없음"
-    return "따뜻한 조명" if cct < 4000 else ("주광" if cct <= 6500 else "푸른 조명")
+    return next((CCT_LABEL[key] for key, _, lo, hi in GROUPS if lo <= cct < hi), "알 수 없음")
 
 
 def josa_ro(word):
@@ -195,6 +201,8 @@ def name_camera_rgb(rgb, illum, cam, scale):
 
 
 def illum_info(illum, cam):
+    if not np.all(np.isfinite(illum)) or np.max(illum) <= 0:    # 추정 실패 (NaN을 그대로 보내면 JSON이 못 받음)
+        return {"rgb": None, "cct": None, "label": "조명 추정 불가"}
     cct, _ = cct_duv(illum_xy(np.asarray(illum, float)[None], np.array([cam]), PARAMS["cct"]["how"]))
     c = float(cct[0])
     return {"rgb": [round(float(v), 4) for v in np.asarray(illum) / np.linalg.norm(illum)],
@@ -223,6 +231,9 @@ def analyze_sample(name, x, y, norm=False):
         rows.append({"method": m, **describe(name_camera_rgb(mean, il, g["cam"], g["scale"]))})
     main = next(r for r in rows if r["method"] == g["main"])
     base = next(r for r in rows if r["method"] == g["base"])
+    if main["name"] is None:
+        # 이 사진은 자동 추정에 쓸 픽셀이 없어 조명을 알 수 없음 (평가에서도 틀린 것으로 셈)
+        return {**out, "status": "uncertain", "reason": "no_illum", "message": "이 사진은 조명을 추정할 수 없어 판단하기 어려워요"}
     info = out["estimated_illuminant"]
     binfo = illum_info(g["illums"][g["base"]], g["cam"])        # 고정 보정이 가정하는 조명 (카메라별 보정용 평균)
     explain = None

@@ -2,13 +2,10 @@
 # 목적: SimpleCube++가 제대로 받아졌는지, 설명서에 없는 정보(블랙 레벨 등)를 숫자로 확인
 #   1) train/test 사진 장수   2) 정답(gt.csv)과 사진이 1:1로 짝지어지는지
 #   3) 라벨(properties) 종류  4) PNG 자료형·값 범위 (블랙 레벨·포화 추정)
-from pathlib import Path
 import cv2
 import numpy as np
 import pandas as pd
-
-ROOT = Path(__file__).resolve().parents[1]
-SC = ROOT / "data" / "simplecube" / "SimpleCube++"
+from common import SC_DIR as SC
 
 for split in ["train", "test"]:
     print(f"\n{'=' * 15} {split} {'=' * 15}")

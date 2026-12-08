@@ -8,8 +8,8 @@
 import cv2
 import numpy as np
 import pandas as pd
-from common import ROOT, GEHLER_DIR, GEHLER_BLACK, read_rgb, load_gehler_index
-from chart import to_display
+from common import ROOT, load_gehler_index, load_gehler_linear
+from chart import to_display, read_fix_list
 
 OUT = ROOT / "outputs" / "charts"
 FINAL = ROOT / "reports" / "chart_boxes.csv"
@@ -26,17 +26,14 @@ def save():
     out = final.copy()
     out[BOX] = out[BOX].round().astype("Int64")
     out.to_csv(FINAL, index=False)
+
+
 d = load_gehler_index()
 pos = {name: i for i, name in enumerate(d["names"])}
 
 # to_fix.txt → 사진 이름 목록 (번호 · 파일 이름 둘 다 받음, 빈 줄 · # 주석 무시)
 targets, again = [], set()
-for tok in FIX.read_text().split("\n") if FIX.exists() else []:
-    tok = tok.split("#")[0].strip()
-    if not tok:
-        continue
-    force = tok.endswith("!")                       # 이미 고친 사진을 다시 고치려면 번호 뒤에 !
-    tok = tok.rstrip("!").strip()
+for tok, force in read_fix_list(FIX.read_text() if FIX.exists() else ""):   # force: 번호 뒤에 ! (이미 고친 사진 다시)
     if tok.isdigit():
         hit = final.loc[final["no"] == int(tok), "image"]
     else:
@@ -58,8 +55,7 @@ print(f"고칠 사진 {len(targets)}장 — 드래그 후 Enter(또는 Space) �
 
 def display(i):
     """사진 i → 화면에 맞게 줄인 확인용 그림(BGR)과 줄인 배율"""
-    raw = read_rgb(GEHLER_DIR / "png" / d["names"][i]).astype(np.float64)
-    lin = np.clip(raw - GEHLER_BLACK[d["cams"][i]], 0, None)
+    lin = load_gehler_linear(d["names"][i])
     s = min(SCREEN_W / lin.shape[1], SCREEN_H / lin.shape[0], 1.0)
     small = cv2.resize(lin.astype(np.float32), None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
     scale = 0.9 / np.percentile(small / (d["illum"][i] / d["illum"][i][1]), 99)

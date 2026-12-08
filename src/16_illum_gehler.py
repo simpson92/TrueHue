@@ -9,7 +9,7 @@
 import time
 import numpy as np
 import pandas as pd
-from common import ROOT, angular_error, load_gehler_index, load_gehler_image
+from common import ROOT, SUSPECT_CALIB, angular_error, load_gehler_index, load_gehler_image
 from illuminant import P_CANDIDATES, sog_many, choose_p, save_p, summarize
 
 OUT = ROOT / "outputs" / "illum"
@@ -57,8 +57,8 @@ print(f"쓸 수 있는 픽셀 비율: 중앙값 {res['valid_ratio'].median():.0%
 # 오차가 가장 큰 사진 (나중에 직접 볼 후보)
 worst = res.nlargest(5, col(best))[["image", "camera", "valid_ratio", "p01", col(best), "p_inf"]]
 print(f"\n[고른 p 기준 오차가 큰 5장]\n{worst.round(2).to_string(index=False)}")
-print(f"\n[참고] 의심 사진 8D5U5541: " + ", ".join(
-    f"{c} {res.loc[res.image == '8D5U5541.png', c].iloc[0]:.2f}°" for c in ["p01", col(best), "p_inf"]))
+print(f"\n[참고] 의심 사진 {SUSPECT_CALIB[0]}: " + ", ".join(
+    f"{c} {res.loc[res.image == SUSPECT_CALIB[0], c].iloc[0]:.2f}°" for c in ["p01", col(best), "p_inf"]))
 
 save_p("gehler", {
     "p": best, "rule": "Gehler-Shi 보정용 190장 각도 오차 중앙값 최소 (후보 1~12, 같으면 작은 p, 가림 영역 적용)",

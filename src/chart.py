@@ -4,6 +4,7 @@
 #                     검출에 실패하면 에러로 멈추는 대신 None을 돌려주도록만 고쳤다 (최종 점검 B2)
 #   - mask_box()    : 찾은 상자를 넉넉하게 넓힌 "가림 영역" (최종 점검 B1)
 #   - to_display()  : 사람이 눈으로 확인하기 위한 그림 (정답 조명으로 색만 맞춤, 계산에는 안 씀 — D8)
+#   - read_fix_list(): outputs/charts/to_fix.txt 읽기 (11이 실패 번호를 덧붙이고, 12가 고칠 사진을 고를 때 같은 규칙으로)
 import cv2
 import numpy as np
 import colour
@@ -64,6 +65,21 @@ def detect_chart(lin, patches, tol=0.2, floor=20.0):
     box = np.array([pts[:, 0].min() - pad, pts[:, 1].min() - pad,
                     pts[:, 0].max() + pad, pts[:, 1].max() + pad]) * f
     return box, n_found / len(ks), w * f
+
+
+def read_fix_list(text):
+    """to_fix.txt 내용 → [(번호 또는 파일 이름, 다시 고치기 여부), ...]
+
+    한 줄에 하나. '#' 뒤는 주석, 빈 줄 무시, 번호 뒤에 '!'를 붙이면 이미 고친 사진도 다시 고친다
+    """
+    out = []
+    for line in text.split("\n"):
+        tok = line.split("#")[0].strip()
+        if not tok:
+            continue
+        force = tok.endswith("!")
+        out.append((tok.rstrip("!").strip(), force))
+    return out
 
 
 def mask_box(box, shape, pad=MASK_PAD):

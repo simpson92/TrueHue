@@ -3,11 +3,10 @@
 #   - calib: 카메라 색 변환·설정값을 정할 때만 사용
 #   - test : 마지막에 단 한 번 점수를 매길 때만 사용 (그 전에는 열지 않음)
 #   - 한 번 만든 목록은 커밋해서 고정하고, 다시 만들지 않는다
-from pathlib import Path
 import numpy as np
 import pandas as pd
+from common import ROOT, GEHLER_DIR, SC_DIR, gehler_camera
 
-ROOT = Path(__file__).resolve().parents[1]
 SPLITS = ROOT / "splits"
 SPLITS.mkdir(exist_ok=True)
 # ⚠️ 분할 목록은 한 번 만들어 커밋한 것이 기준. 이미 있으면 덮어쓰지 않고 멈춘다
@@ -20,8 +19,8 @@ SEED = 42              # 무작위 시작값 고정 → 누가 돌려도 같은 
 CALIB_RATIO = 1 / 3    # 보정용 1/3, 평가용 2/3
 
 # ── 1. Gehler-Shi: 카메라별로 같은 비율로 나누기 ─────────────
-names = sorted(p.name for p in (ROOT / "data" / "gehler_shi" / "png").glob("*.png"))
-cameras = np.array(["1D" if n.startswith("8D5U") else "5D" for n in names])
+names = sorted(p.name for p in (GEHLER_DIR / "png").glob("*.png"))
+cameras = np.array([gehler_camera(n) for n in names])
 assert len(names) == 568
 
 rng = np.random.default_rng(SEED)
@@ -48,7 +47,7 @@ usable = index.set_index("image")[patch_cols].notna().sum(axis=1)  # 사진마�
 print(f"  채점 가능 문제: 보정용 {usable[calib].sum()} / 평가용 {usable[test].sum()}")
 
 # ── 2. SimpleCube++: 공식 분할 그대로 목록만 저장 ─────────────
-SC = ROOT / "data" / "simplecube" / "SimpleCube++"
+SC = SC_DIR
 for split, out in [("train", "simplecube_calib.txt"), ("test", "simplecube_test.txt")]:
     ids = sorted(p.stem for p in (SC / split / "PNG").glob("*.png"))
     (SPLITS / out).write_text("\n".join(ids) + "\n")

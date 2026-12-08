@@ -11,9 +11,8 @@
 #         --rehearsal → outputs/final_rehearsal/simplecube_train.md · .csv
 import sys
 import time
-import numpy as np
 import pandas as pd
-from common import ROOT, SC_DIR, angular_error, load_simplecube, load_simplecube_gt
+from common import ROOT, SC_GROUPS, angular_error, load_simplecube, load_simplecube_gt, load_simplecube_props
 from illuminant import load_methods, sog_many, summarize
 from scoring import boot_median, paired_median_diff, final_lock, stamp
 
@@ -52,8 +51,7 @@ for k, img_id in enumerate(ids, 1):
         print(f"  {k:4d}/{len(ids)} ({time.time() - t0:.0f}초)")
 
 res = pd.DataFrame(rows)
-prop = pd.read_csv(SC_DIR / "auxiliary" / f"{split}_properties.csv", dtype={"image": str})
-prop["image"] = prop["image"].str.replace(".png", "", regex=False)
+prop = load_simplecube_props(split)
 res = res.merge(prop[["image", "illumination", "place"]], on="image", how="left")
 res.to_csv(out_csv, index=False)
 
@@ -80,7 +78,7 @@ for a, b in [("shades_of_gray", "gray_world"), ("shades_of_gray", "white_patch")
 L += ["", "## 조명 그룹별 중앙값 (도) [95% 구간]", "",
       "라벨이 unknown · mixed인 사진은 그룹에서 빠진다 (D1)", "",
       "| 그룹 | 사진 수 | " + " | ".join(NAMES.values()) + " |", "|---|---|" + "---|" * len(methods)]
-for col, groups in [("illumination", ["natural", "artificial"]), ("place", ["outdoor", "indoor"])]:
+for col, groups in SC_GROUPS:
     for g in groups:
         sub = res[res[col] == g]
         if len(sub) == 0:

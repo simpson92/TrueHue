@@ -8,7 +8,7 @@
 import time
 import numpy as np
 import pandas as pd
-from common import ROOT, SC_DIR, angular_error, load_simplecube, load_simplecube_gt
+from common import ROOT, SC_GROUPS, angular_error, load_simplecube, load_simplecube_gt, load_simplecube_props
 from illuminant import METHODS, shades_of_gray, summarize
 
 OUT = ROOT / "outputs" / "illum"
@@ -33,8 +33,7 @@ for k, img_id in enumerate(ids, 1):
 res = pd.DataFrame(rows)
 
 # 조명 그룹 라벨 붙이기 (D1: 자연광/인공, 실외/실내. unknown · mixed는 그룹 평가에서 제외)
-prop = pd.read_csv(SC_DIR / "auxiliary" / "train_properties.csv", dtype={"image": str})
-prop["image"] = prop["image"].str.replace(".png", "", regex=False)
+prop = load_simplecube_props("train")
 res = res.merge(prop[["image", "illumination", "place"]], on="image", how="left")
 res.to_csv(OUT / "simplecube_train.csv", index=False)
 
@@ -45,7 +44,7 @@ table = pd.DataFrame({name: summarize(res[f"{name}_err"]) for name in METHODS}).
 print(table.round(2).to_string())
 
 print("\n[조명 그룹별] 중앙값(도), 괄호는 사진 수")
-for col, groups in [("illumination", ["natural", "artificial"]), ("place", ["outdoor", "indoor"])]:
+for col, groups in SC_GROUPS:
     for g in groups:
         sub = res[res[col] == g]
         cells = "  ".join(f"{name} {np.median(sub[f'{name}_err']):5.2f}" for name in METHODS)
