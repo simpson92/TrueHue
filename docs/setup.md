@@ -69,6 +69,14 @@ python app/fake_ipwebcam.py              # (폰 없이 ③ 시험) 가짜 IP Web
 
 웹 화면 설명은 [web.md](web.md)
 
+## README 그림 다시 만들기
+
+```bash
+python docs/make_figures.py              # reports/final/gehler_test.md 표 숫자로 docs/images/result_by_light.png (평가는 다시 돌리지 않음)
+```
+
+처리 흐름 그림 `docs/images/pipeline.png`의 원본은 `docs/figures/pipeline.html`이다 (다시 만드는 명령은 그 파일 첫 줄 주석).
+
 ## 스크립트 실행 순서 (src/00 ~ 22)
 
 | 스크립트 | 하는 일 | 결과 |

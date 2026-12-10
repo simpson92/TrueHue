@@ -38,7 +38,7 @@ for cam in ["1D", "5D"]:
 
     print(f"\n[{cam}] 사진 {sel.sum()}장, 사용한 칸 {ok.sum()}개 (정할 값 9개)")
     print(f"  ΔE2000 중앙값 {np.median(dE):.2f}, 평균 {dE.mean():.2f}, 90% {np.percentile(dE, 90):.2f}")
-    print(f"  칸별 ΔE 중앙값이 큰 칸: " +
+    print("  칸별 ΔE 중앙값이 큰 칸: " +
           ", ".join(f"{k}번 {v:.1f}" for k, v in per_patch.sort_values(ascending=False).head(4).items()))
     print("  M =\n" + np.array2string(M, precision=4, suppress_small=True))
 

@@ -366,8 +366,8 @@ def analyze_upload(srgb8, illum, x, y, norm=False, white=None):
     dark_warning = None
     if main["lab"]["L"] < L_BLACK and main["lab"]["C"] < DARK_C and main["name"] != "검정":
         # C3: 밝기는 검정 범위인데 색이 조금 남아 유채색 이름이 나옴 — 어두운 곳은 폰의 밝기 곡선 · 반사광 때문에 색이 잘 틀어진다
-        dark_warning = (f"아주 어두운 색이라 이름이 틀릴 수 있어요 — 검정일 수도 있어요 "
-                        f"(어두운 곳은 폰 사진에서 색이 잘 틀어져요)")
+        dark_warning = ("아주 어두운 색이라 이름이 틀릴 수 있어요 — 검정일 수도 있어요 "
+                        "(어두운 곳은 폰 사진에서 색이 잘 틀어져요)")
     return {**out, "status": "ok", "reason": None, "color_name": main["name"], "near_name": main["near"],
             "display_name": main["full"], "brownish": main["brownish"],
             "baseline_name": before["name"], "explain": explain, "lab": main["lab"], "swatch": main["hex"],

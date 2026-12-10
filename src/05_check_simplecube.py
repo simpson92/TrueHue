@@ -67,9 +67,9 @@ for p in pngs:
 
 print(f"0인 픽셀 비율: 평균 {np.mean(zero_ratios):.1%}  (큐브 자리라면 몇 % 정도로 비슷해야 함)")
 print(f"0이 아닌 픽셀의 최솟값: 가장 작은 값 {min(nonzero_mins)}, 중앙값 {int(np.median(nonzero_mins))}")
-print(f"  → 2048 근처면 블랙 레벨이 그대로 남아 있는 것 (빼야 함)")
+print("  → 2048 근처면 블랙 레벨이 그대로 남아 있는 것 (빼야 함)")
 print(f"최댓값 상위 빈도: {pd.Series(maxs).value_counts().head(5).to_dict()}")
-print(f"  → 가장 자주 나오는 값이 포화 기준")
+print("  → 가장 자주 나오는 값이 포화 기준")
 
 # 0인 영역이 사진 어디에 있는지 (첫 장 기준)
 img = cv2.imread(str(pngs[0]), cv2.IMREAD_UNCHANGED)
