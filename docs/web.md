@@ -35,5 +35,20 @@ python app/fake_ipwebcam.py              # (폰 없이 ③ 시험) 가짜 IP Web
 - **흰 종이 기준** (③, 평가하지 않은 기능): 화면 가운데 네모에 A4 복사 용지처럼 새하얀 종이를 비추고 누르면 그 종이로 조명 색과 밝기를 맞춘다.
   측정을 믿을 수 없으면 거절하고(포화 · 어두움 · 고르지 않음), 흰색이 아닐 수 있으면 확인을 받는다(흰색 아님 · 회색 물체 · 화면 대부분이 한 색). 크림 · 베이지 종이는 막지 못해 "두 방법이 다르게 봐요"로만 알린다 (D13 11/2 보완)
 - ①은 `data/`와 `outputs/gehler_index.csv`(02)가 있어야 한다. 없으면 ② · ③만 쓸 수 있다
-- API: `POST /api/analyze` (`sample` 또는 `upload_id`, `x`, `y`) → `status` · `color_name` · `near_name` · `baseline_name` · `estimated_illuminant` · `explain` · `methods` /
-  `POST /api/live` (`camera`, `x`, `y`, `white`?, `view` = before · after) → 위와 같은 결과 + 그 장의 그림 / `POST /api/live/white` (`camera`, `x`, `y`) → 흰 종이 기준 또는 거절 · 확인 이유
+
+## API (`app/main.py`)
+
+인증 없음 · 데이터베이스 없음. 올린 사진은 서버 메모리에만 최근 20장 보관하고 디스크에 저장하지 않는다 (서버를 끄면 사라짐).
+
+| 주소 | 보내는 것 | 돌려주는 것 |
+|---|---|---|
+| `GET /` | — | 화면 (`app/static/index.html`) |
+| `GET /api/samples` | — | ① 사진 목록 `available` · `samples`(`name` · `camera` · `split`). `data/` · `outputs/gehler_index.csv`가 없으면 `available: false` |
+| `GET /api/sample/{name}/image` | `view` = baseline · corrected | ① 화면용 PNG (보정 전 = 고정 보정 · 보정 후 = Shades of Gray) |
+| `POST /api/upload` | 사진 파일 (JPG · PNG, 25MB 이하) | `upload_id` · `width` · `height` |
+| `GET /api/upload/{id}/image` | `view` = before · after | ② 화면용 JPEG (긴 변 1,600 이하로 줄인 것) |
+| `POST /api/analyze` | `sample` 또는 `upload_id`, `x`, `y`, `normalized`(true면 0~1 비율) | `status`(ok · uncertain) · `reason` · `message` · `color_name` · `display_name`(수식어 붙인 이름) · `near_name` · `brownish` · `baseline_name` · `estimated_illuminant` · `explain` · `lab` · `swatch` · `methods` (②는 `mono_warning` · `white_disagree` · `dark_warning`도) |
+| `POST /api/live` | `camera`(폰 주소, 사설 IP만), `x`, `y`, `white`?, `view` = before · after | `/api/analyze` ②와 같은 결과 + `white_warning` · `frame`(그 장의 JPEG) · `timing_ms` |
+| `POST /api/live/white` | `camera`, `x`, `y` | 흰 종이 기준(`ok` · `ref` · `sog`) 또는 거절 · 확인 이유(`reason` · `message` · `confirm`) |
+
+오류는 `{"detail": 이유}`로 돌려준다 — 400 잘못된 값 · 404 없는 사진 · 413 너무 큰 사진 · 502 폰 연결 실패

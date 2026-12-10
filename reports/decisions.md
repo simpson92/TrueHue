@@ -430,6 +430,14 @@ A. 3장(568장의 0.5%)을 표시해 두고, 평가 방법은 바꾸지 않는�
   주 결과 +6.1 · −10.1 · +11.8%p (의심 1장 제외 +6.0 · −10.0 · +11.7) — 위 2번 리허설과 같음 (심준형 확인, 190장 70초).
   `check_web.py` 49개 출력도 정리 전 코드와 같음
 
+**정밀 점검 정리 (2026-12-10)**
+- 계산이 바뀌지 않는 정리만 했다: `scoring.py`에서 어디서도 쓰지 않는 `GROUP_LABEL` 상수 삭제, 05 · 08 · 10 · `app/engine.py`의 글자 그대로인 f-string을 보통 문자열로
+  (f-string 4개는 바꾸기 전후 파이썬 구문 트리가 같음을 확인). 이름 규칙 · 정답표 · 설정 · `splits/` · `reports/final/`은 바꾸지 않음
+- `requirements.txt`에서 쓰지 않는 `colour-checker-detection` · `OpenImageIO` 삭제 (D8 1차 "모양으로 찾기" 시험에만 썼고, 3차부터 코드에서 빠짐).
+  `opencv-python==4.14`는 그대로 둠
+- 확인: 두 패키지를 뺀 새 환경에서 `check_web.py` 49개 · `scoring.py` · `hint.py` · `06_test_namer.py` 출력이 정리 전과 같음, 웹 API 호출 결과도 같음.
+  `data/`가 없는 환경이라 `21_final_gehler.py --rehearsal` · `python app/engine.py`(600 / 600)는 돌리지 못함 → 데이터가 있는 PC에서 한 번 확인할 것
+
 ---
 
 ## D13. 웹 화면 설정 (2026-10-30)

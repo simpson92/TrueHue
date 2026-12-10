@@ -118,7 +118,7 @@ src = np.nanargmax(np.where(np.isnan(vals), -np.inf, vals), axis=1)  # 채널마
 gt_raw = np.nanmax(vals, axis=1) + idx_csv["black_level"].to_numpy()[:, None]
 mixed = ~((src[:, 0] == src[:, 1]) & (src[:, 1] == src[:, 2]))      # ① 세 채널의 칸이 다름
 over = (gt_raw > GEHLER_SAT_RAW).any(axis=1)                           # ② 정답 칸이 포화 의심
-print(f"\n[Y6] SFU 정답 조명 점검 (568장 전체)")
+print("\n[Y6] SFU 정답 조명 점검 (568장 전체)")
 print(f"  ① 세 채널이 서로 다른 칸에서 온 사진: {mixed.sum()}장")
 for i in np.where(mixed)[0]:
     print(f"     {idx_csv['image'][i]:14s} {idx_csv['camera'][i]}  R·G·B 칸 = "

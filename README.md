@@ -138,7 +138,7 @@
 | [`reports/`](reports) | [결정 기록](reports/decisions.md) · [데이터 노트](reports/data_notes.md) · 정답표 · 설정값 |
 | [`reports/final/`](reports/final) | 최종 1회 평가 결과 (봉인) |
 | [`splits/`](splits) | 보정용 190장 / 평가용 378장 목록 |
-| [`docs/`](docs) | README 그림 · 상세 문서 |
+| [`docs/`](docs) | 상세 문서 · README 그림과 그 원본(`make_figures.py` · `figures/`) |
 | `data/` · `outputs/` | 데이터셋 원본 · 실행 결과 (깃 제외) |
 
 ## 실행

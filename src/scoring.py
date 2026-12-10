@@ -180,7 +180,6 @@ ADOBE = {
 GROUPS = [("warm", "따뜻한 조명 <4000K", 0, 4000),
           ("daylight", "주광 4000~6500K", 4000, 6500),
           ("cool", "푸른 조명 >6500K", 6500, np.inf)]
-GROUP_LABEL = {k: label for k, label, _, _ in GROUPS}
 
 
 def illum_xy(illum, cams, how):
